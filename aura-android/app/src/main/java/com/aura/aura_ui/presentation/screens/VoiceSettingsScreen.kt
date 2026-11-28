@@ -162,7 +162,7 @@ private fun OnDeviceTab(scheme: MonoScheme) {
 
     fun play(voice: LocalVoices.Voice) {
         playingId = voice.id
-        tts.speak(LocalVoices.PREVIEW_TEXT, voice.id) { if (playingId == voice.id) playingId = null }
+        tts.speakOnDevice(LocalVoices.PREVIEW_TEXT, voice.id) { if (playingId == voice.id) playingId = null }
     }
     fun stop() {
         tts.stop()
@@ -457,10 +457,6 @@ private fun SonivoxTab(scheme: MonoScheme) {
             busy = false
             result.onSuccess { loaded ->
                 voices = loaded
-                if (selectedVoice == null && loaded.isNotEmpty()) {
-                    engine.selectVoice(loaded.first().id, loaded.first().name)
-                    selectedVoice = loaded.first().id
-                }
                 status = "Connected · " + loaded.size + " voice profile(s) found"
             }.onFailure { status = it.message ?: "Couldn't load SONIVOX voices." }
         }
