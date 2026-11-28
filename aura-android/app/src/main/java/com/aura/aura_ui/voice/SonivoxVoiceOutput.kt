@@ -28,7 +28,7 @@ class SonivoxVoiceOutput(
     }
     override fun listen(on: Boolean) = ears.listen(on)
     override val listening: Boolean get() = ears.listening
-    override val speaking: Boolean get() = sonivoxUtterance || fallbackUtterance || ears.speaking
+    override val speaking: Boolean get() = speech.speaking || sonivoxUtterance || fallbackUtterance || ears.speaking
 
     override fun say(text: String) {
         if (closed || text.isBlank()) return
@@ -60,7 +60,7 @@ class SonivoxVoiceOutput(
     }
 
     override fun stopSpeaking() {
-        if (sonivoxUtterance) {
+        if (speech.speaking || sonivoxUtterance) {
             sonivoxUtterance = false
             speech.stop()
             listener.onSpoken(false)
