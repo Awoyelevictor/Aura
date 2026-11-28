@@ -89,9 +89,9 @@ class AuraTTSManager(context: Context) {
     ) {
         tts?.stop()
         val voice = LocalVoices.byId(voiceId)
-        if (PiperSpeaker.speak(appContext, text, voice, cache, onStart = onStart) {
+        if (PiperSpeaker.speak(appContext, text, voice, cache, onStart = onStart, onDone = {
                 onComplete?.invoke()
-            }) return
+            })) return
 
         onStart()
         if (!isReady || tts == null) {
