@@ -521,7 +521,7 @@ private fun SonivoxTab(scheme: MonoScheme) {
                 }
             }
             Hint(
-                "Your key is stored with Android Keystore-backed encryption. SONIVOX is tried first; Piper and Android system TTS remain fallbacks.",
+                "Speech text is sent to SONIVOX for generation. The key is encrypted at rest on this device, but a key used by a mobile app can still be extracted from a compromised device. Use a revocable key dedicated to AURA. Piper and Android system TTS remain fallbacks.",
                 scheme,
             )
         }
