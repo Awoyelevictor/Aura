@@ -67,6 +67,19 @@ class AuraTTSManager(context: Context) {
         speakFallback(text, voiceId, cache, onStart, onComplete)
     }
 
+    /** Explicit preview of the selected on-device fallback voice; does not call SONIVOX. */
+    fun speakOnDevice(
+        text: String,
+        voiceId: String,
+        cache: Boolean = false,
+        onStart: () -> Unit = {},
+        onComplete: (() -> Unit)? = null,
+    ) {
+        stop()
+        com.aura.aura_ui.services.AgentStatusRegistry.setSpoken(text)
+        speakFallback(text, voiceId, cache, onStart, onComplete)
+    }
+
     private fun speakFallback(
         text: String,
         voiceId: String,
