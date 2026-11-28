@@ -106,7 +106,7 @@ private val GEMINI_LIVE_VOICES = listOf(
 ).map { GeminiVoice(it) }
 
 /**
- * Voice settings, split by engine: on-device (Moonshine recognition + Piper voices) and Gemini Live.
+ * Voice settings for the global SONIVOX output provider, on-device Moonshine/Piper fallback, and Gemini Live recognition.
  *
  * - Reads/Writes: prefs `aura_voice_settings` keys `selected_voice_id`, `gemini_live_voice`.
  * - Why the tab opens on the active mode: the mode switch itself lives on the Companion screen;
@@ -176,7 +176,7 @@ private fun OnDeviceTab(scheme: MonoScheme) {
             MonoCardGroup(scheme) {
                 ModelRow(LocalVoiceModels.MOONSHINE, Icons.Default.Mic, "Moonshine", "Understands what you say")
             }
-            Hint("Everything runs on this phone — nothing is sent anywhere. Download once, over Wi-Fi.", scheme)
+            Hint("Moonshine speech recognition runs on this phone. Spoken replies use SONIVOX when configured; Piper and Android TTS are local fallbacks.", scheme)
         }
         item {
             MonoSectionLabel("Voice", scheme)
