@@ -30,7 +30,10 @@ class SonivoxSpeechEngine(context: Context) {
 
     fun saveApiKey(value: String): Boolean {
         val cleaned = value.trim()
-        return cleaned.startsWith("svx_live_") && keys.setKey(KEY_ID, cleaned)
+        if (!cleaned.startsWith("svx_live_") || !keys.setKey(KEY_ID, cleaned)) return false
+        // A replacement key may belong to another SONIVOX account; don't carry over a stale voice ID.
+        prefs.edit().remove(KEY_VOICE_ID).remove(KEY_VOICE_NAME).apply()
+        return true
     }
 
     fun apiKey(): String? = keys.getKey(KEY_ID)
