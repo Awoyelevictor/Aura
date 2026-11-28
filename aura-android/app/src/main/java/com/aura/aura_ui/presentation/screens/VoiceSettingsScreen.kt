@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aura.aura_ui.agent.conversation.CompanionConfig
 import com.aura.aura_ui.audio.AuraTTSManager
+import com.aura.aura_ui.audio.SonivoxSpeechEngine
 import com.aura.aura_ui.presentation.components.ColumnScopeMarker
 import com.aura.aura_ui.presentation.components.MonoCardGroup
 import com.aura.aura_ui.presentation.components.MonoDivider
@@ -115,7 +117,8 @@ fun VoiceSettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val companion = remember { CompanionConfig(context) }
     val liveInUse = remember { companion.useGeminiLive && companion.byokKey() != null }
-    var tab by rememberSaveable { mutableIntStateOf(if (liveInUse) 1 else 0) }
+    val sonivoxConfigured = remember { SonivoxSpeechEngine(context).isConfigured }
+    var tab by rememberSaveable { mutableIntStateOf(if (sonivoxConfigured) 2 else if (liveInUse) 1 else 0) }
 
     Column(
         modifier = modifier
@@ -124,11 +127,11 @@ fun VoiceSettingsScreen(modifier: Modifier = Modifier) {
     ) {
         MonoTopBar(
             title = "Voice",
-            subtitle = "In use: " + if (liveInUse) "Gemini Live" else "On-device",
+            subtitle = "In use: " + if (sonivoxConfigured) "SONIVOX" else if (liveInUse) "Gemini Live" else "On-device",
             scheme = scheme,
         )
         MonoSegmented(
-            options = listOf("On-device", "Gemini Live"),
+            options = listOf("On-device", "Gemini Live", "SONIVOX"),
             selectedIndex = tab,
             onSelect = { tab = it },
             scheme = scheme,
@@ -138,7 +141,8 @@ fun VoiceSettingsScreen(modifier: Modifier = Modifier) {
         )
         when (tab) {
             0 -> OnDeviceTab(scheme)
-            else -> GeminiLiveTab(scheme, companion)
+            1 -> GeminiLiveTab(scheme, companion)
+            else -> SonivoxTab(scheme)
         }
     }
 }
@@ -432,6 +436,117 @@ private fun GeminiLiveTab(scheme: MonoScheme, companion: CompanionConfig) {
             )
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+
+@Composable
+private fun SonivoxTab(scheme: MonoScheme) {
+    val context = LocalContext.current
+    val engine = remember { SonivoxSpeechEngine(context) }
+    var keyInput by rememberSaveable { mutableStateOf("") }
+    var configured by remember { mutableStateOf(engine.isConfigured) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var voices by remember { mutableStateOf<List<SonivoxSpeechEngine.VoiceProfile>>(emptyList()) }
+    var selectedVoice by remember { mutableStateOf(engine.selectedVoiceId()) }
+
+    fun refreshVoices() {
+        busy = true
+        engine.loadVoices { result ->
+            busy = false
+            result.onSuccess { loaded ->
+                voices = loaded
+                if (selectedVoice == null && loaded.isNotEmpty()) {
+                    engine.selectVoice(loaded.first().id, loaded.first().name)
+                    selectedVoice = loaded.first().id
+                }
+                status = "Connected · " + loaded.size + " voice profile(s) found"
+            }.onFailure { status = it.message ?: "Couldn't load SONIVOX voices." }
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            MonoSectionLabel("SONIVOX speech engine", scheme)
+            MonoCardGroup(scheme) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "Default speech provider for assistant replies, voice conversations and spoken task updates.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.textSecondary,
+                    )
+                    if (!engine.isSecureStorageAvailable) {
+                        Text(
+                            "Secure Android Keystore storage is unavailable. A key cannot be saved safely on this device.",
+                            color = Mono.Blood,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = keyInput,
+                        onValueChange = { keyInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (configured) "Replace SONIVOX API key" else "SONIVOX API key") },
+                        placeholder = { Text("svx_live_…") },
+                        singleLine = true,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = keyInput.isNotBlank() && engine.isSecureStorageAvailable,
+                            onClick = {
+                                if (engine.saveApiKey(keyInput)) {
+                                    keyInput = ""
+                                    configured = true
+                                    status = "Key saved securely. Testing connection…"
+                                    refreshVoices()
+                                } else status = "Key must start with svx_live_ and secure storage must be available."
+                            },
+                        ) { Text("Save key") }
+                        TextButton(enabled = configured && !busy, onClick = { refreshVoices() }) {
+                            Text(if (busy) "Checking…" else "Test connection")
+                        }
+                    }
+                    if (configured) {
+                        TextButton(onClick = {
+                            engine.removeApiKey()
+                            configured = false
+                            voices = emptyList()
+                            selectedVoice = null
+                            status = "SONIVOX key removed. AURA will use local speech."
+                        }) { Text("Remove key", color = Mono.Blood) }
+                    }
+                    status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.textSecondary) }
+                }
+            }
+            Hint(
+                "Your key is stored with Android Keystore-backed encryption. SONIVOX is tried first; Piper and Android system TTS remain fallbacks.",
+                scheme,
+            )
+        }
+        if (voices.isNotEmpty()) {
+            item {
+                MonoSectionLabel("Default SONIVOX voice", scheme)
+                MonoCardGroup(scheme) {
+                    voices.forEachIndexed { index, voice ->
+                        if (index > 0) MonoDivider()
+                        MonoRow(
+                            icon = if (voice.id == selectedVoice) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            title = voice.name,
+                            subtitle = if (voice.id == selectedVoice) "Selected for AURA" else "Use this voice",
+                            onClick = {
+                                engine.selectVoice(voice.id, voice.name)
+                                selectedVoice = voice.id
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(32.dp)) }
     }
 }
 
