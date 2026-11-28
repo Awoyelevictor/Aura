@@ -41,7 +41,7 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: aura-android
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug -x processDebugGoogleServices
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
