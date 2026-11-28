@@ -2,7 +2,8 @@ package com.aura.aura_ui.voice
 
 /**
  * AURA's ears and mouth, with no brain: Gemini 3.8 Live ([com.aura.aura_ui.voice.live.LiveVoice]) or
- * Moonshine + Piper on the phone ([com.aura.aura_ui.voice.local.LocalVoice]).
+ * Moonshine on the phone ([com.aura.aura_ui.voice.local.LocalVoice]). VoiceLoop wraps either with
+ * SONIVOX output when configured, falling back to the selected local voice.
  *
  * - Contract: the implementation decides nothing about what was said. It reports speech through
  *   [Listener] and speaks only the text given to [say]. [Listener] callbacks arrive on any thread.

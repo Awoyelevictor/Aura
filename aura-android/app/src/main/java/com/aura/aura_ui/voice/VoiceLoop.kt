@@ -76,7 +76,7 @@ class VoiceLoop(
     /** True from [start] until [end]. */
     val active: Boolean get() = io != null || opening?.isActive == true
 
-    val usesLive: Boolean get() = io is LiveVoice
+    val usesLive: Boolean get() = (io as? SonivoxVoiceOutput)?.usesLive == true || io is LiveVoice
 
     private val listener = object : VoiceIo.Listener {
         override fun onUserSpeech(started: Boolean) {
@@ -262,11 +262,15 @@ class VoiceLoop(
     private fun chooseVoice(): VoiceIo {
         val config = CompanionConfig(context)
         val key = config.byokKey()
-        return if (config.useGeminiLive && !key.isNullOrBlank()) {
+        val selected: VoiceIo = if (config.useGeminiLive && !key.isNullOrBlank()) {
             LiveVoice(context, key, config.voice(), ::vocabulary, scope, listener)
         } else {
             LocalVoice(context, scope, listener)
         }
+        // Keep Live / Moonshine as the ears, but use SONIVOX as the shared mouth. If SONIVOX
+        // cannot serve a turn, use local Piper/system TTS rather than Gemini-generated audio.
+        val fallback = if (selected is LiveVoice) LocalVoice(context, scope, listener) else selected
+        return SonivoxVoiceOutput(context, selected, listener, fallback)
     }
 
     /** Words the transcriber should expect: AURA's name and the apps on this phone. */
