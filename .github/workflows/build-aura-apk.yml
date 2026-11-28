@@ -57,6 +57,10 @@ jobs:
                 }
               },
               "api_key": [{ "current_key": "AIzaSyAURA_CI_PLACEHOLDER_KEY" }],
+              "oauth_client": [{
+                "client_id": "123456789012-aura-ci-placeholder.apps.googleusercontent.com",
+                "client_type": 3
+              }],
               "services": {}
             }],
             "configuration_version": "1"
