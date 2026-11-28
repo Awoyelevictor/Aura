@@ -16,7 +16,6 @@ class SonivoxVoiceOutput(
 ) : VoiceIo {
     private val speech = SonivoxSpeechEngine(context)
     @Volatile private var sonivoxUtterance = false
-    @Volatile private var fallbackUtterance = false
     @Volatile private var closed = false
 
     val usesLive: Boolean get() = ears is com.aura.aura_ui.voice.live.LiveVoice
@@ -28,7 +27,7 @@ class SonivoxVoiceOutput(
     }
     override fun listen(on: Boolean) = ears.listen(on)
     override val listening: Boolean get() = ears.listening
-    override val speaking: Boolean get() = speech.speaking || sonivoxUtterance || fallbackUtterance || ears.speaking
+    override val speaking: Boolean get() = speech.speaking || sonivoxUtterance || ears.speaking || fallback.speaking
 
     override fun say(text: String) {
         if (closed || text.isBlank()) return
@@ -48,13 +47,11 @@ class SonivoxVoiceOutput(
             onFailure = {
                 if (!closed) {
                     sonivoxUtterance = false
-                    fallbackUtterance = true
                     fallback.say(text)
                 }
             },
         )
         if (!started) {
-            fallbackUtterance = true
             fallback.say(text)
         }
     }
@@ -65,10 +62,7 @@ class SonivoxVoiceOutput(
             speech.stop()
             listener.onSpoken(false)
         }
-        if (fallbackUtterance || fallback.speaking) {
-            fallbackUtterance = false
-            fallback.stopSpeaking()
-        }
+        if (fallback.speaking) fallback.stopSpeaking()
     }
 
     override fun close() {
