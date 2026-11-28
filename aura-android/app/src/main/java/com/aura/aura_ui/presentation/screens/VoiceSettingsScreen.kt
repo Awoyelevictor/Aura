@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.aura.aura_ui.agent.conversation.CompanionConfig
 import com.aura.aura_ui.audio.AuraTTSManager
@@ -488,6 +489,7 @@ private fun SonivoxTab(scheme: MonoScheme) {
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(if (configured) "Replace SONIVOX API key" else "SONIVOX API key") },
                         placeholder = { Text("svx_live_…") },
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
