@@ -59,7 +59,7 @@ presentation/
 | `agent/memory` | `MemoryScreen.kt` + `MemoryViewModel.kt`: read-only memory inspector |
 | `agent/mcp_servers` | `McpServersScreen.kt` + `McpServersViewModel.kt`: external MCP servers |
 | `agent/companion` | `CompanionScreen.kt` + `CompanionViewModel.kt`: voice mode and Gemini key |
-| `agent/voice` | `VoiceSettingsScreen.kt`: TTS voice and previews (`res/raw/voice_preview_*`) |
+| `agent/voice` | `VoiceSettingsScreen.kt`: SONIVOX API key / default voice profiles, on-device Piper voice selection and previews, and Gemini Live voice previews (`res/raw/voice_preview_*`). SONIVOX is the preferred speech output provider; Piper and Android system TTS remain fallbacks. |
 | `activity` | `McpSessionLogScreen.kt`: past sessions, newest first |
 | `activity/session/{sessionId}` | `McpSessionDetailScreen.kt`; agent runs render through `AgentTraceScreen.kt` |
 | `activity/retention` | `McpLogRetentionScreen.kt` |
