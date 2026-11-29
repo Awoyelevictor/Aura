@@ -98,7 +98,17 @@ create policy "AURA signed-in user reads app config"
   using (true);
 
 grant select, update on public.aura_profiles to authenticated;
-grant select, insert, update on public.aura_devices to authenticated;
+grant select on public.aura_devices to authenticated;
+grant insert (
+  user_id, device_hash, account_hash, manufacturer, model, android_version,
+  app_version, display_name, device, android_sdk, android_release, version_code,
+  version_name, build_type, locale, time_zone, launches
+) on public.aura_devices to authenticated;
+grant update (
+  user_id, device_hash, account_hash, manufacturer, model, android_version,
+  app_version, display_name, device, android_sdk, android_release, version_code,
+  version_name, build_type, locale, time_zone, launches
+) on public.aura_devices to authenticated;
 grant select on public.aura_app_config to authenticated;
 
 create or replace function private.create_aura_profile()
