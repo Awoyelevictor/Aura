@@ -10,13 +10,17 @@ This project is dedicated to AURA. The detached FOSSA project and the separate U
 
 Run/inspect `aura-foundation.sql`. It creates:
 
-- `aura_profiles`: one profile per authenticated user.
-- `aura_devices`: per-account device records.
+- `aura_profiles`: one profile per authenticated session.
+- `aura_devices`: per-session device records.
 - `aura_app_config`: remotely managed version/update/kill-switch values.
 
-All three tables have RLS enabled. The client can only read/update its own profile and devices; authenticated users can read app configuration but cannot write it.
+All three tables have RLS enabled. The client can only read/update its own profile and devices; authenticated sessions can read app configuration but cannot write it.
 
-A private-schema Auth trigger rejects any new or changed Auth email other than the owner's authorised address. A second trigger creates the profile row after an allowed account is created.
+## Sign-in model: no verification
+
+AURA is configured for Supabase anonymous sign-in. The user will not receive an OTP, email link, or password prompt. The app can display the owner's email as a local account label, but that typed email is **not verified identity** and is not stored as a verified Auth email. Supabase persists the anonymous session on the device; clearing app data or reinstalling can lose that session.
+
+The database Auth trigger permits anonymous users and continues to reject non-anonymous email accounts except the owner's authorised email. Anonymous sessions are not proof that the person entering an email owns it. Treat this as a personal-use convenience, not strong account security.
 
 ## Client configuration
 
@@ -26,12 +30,10 @@ For local builds, keep credentials in the git-ignored `aura-android/local.proper
 
 ## Dashboard tasks still required
 
-1. Confirm Email provider is enabled.
-2. Configure the email template/OTP flow and the app's redirect scheme when the Android auth callback is implemented.
-3. Create the initial owner account for the authorised email (or allow its first OTP sign-in); the database trigger rejects every other email.
-4. Expose only the three `public` AURA tables through the Data API settings if the project's Data API exposure is not already enabled. Their RLS policies remain mandatory.
-5. Configure production SMTP before relying on email OTP delivery at scale. The default email service is intended for testing and has sending limits.
+1. Enable Supabase anonymous sign-ins in Auth provider settings.
+2. Confirm only the intended AURA public tables are exposed through the Data API. Their RLS policies remain mandatory.
+3. Keep abuse protection/rate limits enabled; anonymous sign-up can be abused if the publishable key and endpoint are public.
 
 ## Android migration status
 
-The backend schema is provisioned and security-advisor checks currently return no lints. The Android source migration is still in progress: Firebase Authentication, Firestore, Remote Config, Analytics, and Crashlytics must be replaced as one coordinated change before Firebase Gradle plugins/configuration can be removed. Do not remove Firebase dependencies piecemeal while those classes are still referenced.
+The database foundation and anonymous-session schema are provisioned. The Android source migration is still in progress: Firebase Authentication, Firestore, Remote Config, Analytics, Crashlytics, and the Realtime Database signaling path must be replaced or intentionally retained as a coordinated decision before Firebase Gradle plugins/configuration can be removed. Do not remove Firebase dependencies piecemeal while those classes are still referenced.
