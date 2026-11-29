@@ -178,9 +178,11 @@ Use AURA only for lawful purposes and only to automate things you are allowed to
 do on your own device and accounts. Do not use AURA to bypass security controls
 or to access accounts that are not yours.
 
-Google sign-in
-AURA requires you to sign in with a Google account during setup. The privacy
-policy says what is kept and how to have it deleted.
+AURA account session
+AURA creates an anonymous, device-bound session with Supabase during setup.
+The email address you may enter is only a local display label: it is not
+verified, does not prove ownership, and is not used as an email login. Clearing
+app data or reinstalling may make the anonymous session unrecoverable.
 
 You bring your own AI provider
 AURA requires you to configure your own API key with a third-party AI provider
