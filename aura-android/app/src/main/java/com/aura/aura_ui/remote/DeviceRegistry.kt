@@ -24,13 +24,20 @@ class DeviceRegistry @Inject constructor(
             val now = System.currentTimeMillis()
             val hash = DeviceIdentity.deviceHash(context)
             val fingerprint = "${hash.orEmpty()}|${Build.MANUFACTURER}|${Build.MODEL}|${BuildConfig.VERSION_NAME}"
-            val due = now - prefs.getLong(KEY_LAST_REPORT_MS, 0L) >= REPORT_INTERVAL_MS ||
-                prefs.getString(KEY_FINGERPRINT, null) != fingerprint
+            val due = shouldReport(
+                diagnosticsEnabled = true,
+                nowMs = now,
+                lastReportMs = prefs.getLong(KEY_LAST_REPORT_MS, 0L),
+                lastReportedVersionCode = prefs.getLong(KEY_LAST_VERSION_CODE, -1L),
+                currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                rowChanged = prefs.getString(KEY_FINGERPRINT, null) != fingerprint,
+            )
             if (!due) return
 
-            AuraSupabase.registerDevice(context, hash)
+            AuraSupabase.registerDevice(context, hash, launches)
             prefs.edit()
                 .putLong(KEY_LAST_REPORT_MS, now)
+                .putLong(KEY_LAST_VERSION_CODE, BuildConfig.VERSION_CODE.toLong())
                 .putString(KEY_FINGERPRINT, fingerprint)
                 .apply()
             Log.i(TAG, "AURA device registry updated")
@@ -45,7 +52,7 @@ class DeviceRegistry @Inject constructor(
         const val PREFS_NAME = "aura_device_registry"
         const val KEY_LAUNCHES = "launches"
         const val KEY_LAST_REPORT_MS = "last_report_ms"
+        const val KEY_LAST_VERSION_CODE = "last_version_code"
         const val KEY_FINGERPRINT = "row_fingerprint"
-        const val REPORT_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }
