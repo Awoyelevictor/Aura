@@ -21,7 +21,7 @@ class AuraApplication : Application() {
         super.onCreate()
         com.aura.aura_ui.ui.theme.AppearanceStore.hydrate(this)
         instance = this
-        // Before anything can log an event: applies the diagnostics switch to Analytics/Crashlytics.
+        // Hydrate the local diagnostics preference before any reporting worker runs.
         com.aura.aura_ui.data.preferences.DiagnosticsStore.hydrate(this)
         // Before anything starts: the last kill switch / block / version verdict, from disk, so a
         // blocked install stays blocked from its first instant (see GateEnforcer).
@@ -51,9 +51,6 @@ class AuraApplication : Application() {
         appScope.launch {
             runCatching { com.aura.aura_ui.agentcore.AgentCore.get(this@AuraApplication).start() }
         }
-        // Firebase installation-ID lookup intentionally removed: a placeholder or missing
-        // Firebase API key must never crash process startup. Diagnostics migration is handled
-        // separately; the app can boot without this optional identifier.
 
     }
 
