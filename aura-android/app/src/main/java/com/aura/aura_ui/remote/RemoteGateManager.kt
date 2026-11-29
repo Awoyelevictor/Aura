@@ -16,20 +16,18 @@ import javax.inject.Singleton
  * per-device blocks.
  *
  * - Reads, combined in [refresh]:
- *   1. Remote Config keys `KEY_*` (below): kill switch, version floor, latest version, update and
- *      APK URLs.
- *      Free and unlimited, so this is where every global control lives.
- *   2. [Blocklist]: `blocklist/{hash}` and this install's `devices/{uid}.blocked` in Firestore,
- *      at most once a day.
+ *   1. Supabase `aura_app_config` keys `KEY_*` (below): kill switch, version floor, latest version,
+ *      update and APK URLs.
+ *   2. [Blocklist]: a server-side Supabase RPC checks device/account hashes and this session's
+ *      own device suspension record, at most once a day.
  *   Either can turn the kill switch on. Neither can turn it off once the other has.
  * - Fails: **open** for 1. On a fetch error, cached or default values apply, and the defaults
  *   resolve to [GateState.Allowed], so being offline never locks out a fresh install. 2 fails
  *   closed once a block has been seen (see [Blocklist.decide]).
  * - Callers: `AuraApplication` (process start), `AssistantForegroundService` (every 15 min),
  *   `RemoteGateViewModel` (app UI opened).
- * - Change together: the Remote Config keys here and the parameters in the owner's Firebase
- *   project. `KEY_LATEST_VERSION_CODE` must be bumped there after every release, or existing
- *   installs never see the update prompt.
+ * - Change together: the keys here and the rows in `public.aura_app_config`. `latest_version_code`
+ *   must be bumped after every release, or existing installs never see the update prompt.
  */
 @Singleton
 class RemoteGateManager @Inject constructor(
