@@ -1,8 +1,6 @@
 package com.aura.aura_ui.data.preferences
 
 import android.content.Context
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +32,6 @@ object DiagnosticsStore {
         if (hydrated) return
         hydrated = true
         _enabled.value = prefs(context).getBoolean(KEY_ENABLED, true)
-        applyToFirebase(context, _enabled.value)
     }
 
     /**
@@ -51,14 +48,8 @@ object DiagnosticsStore {
         hydrated = true
         _enabled.value = value
         prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
-        applyToFirebase(context, value)
     }
 
-    /** Turns Firebase Analytics and Crashlytics collection on or off. Never throws. */
-    private fun applyToFirebase(context: Context, enabled: Boolean) {
-        runCatching { FirebaseAnalytics.getInstance(context.applicationContext).setAnalyticsCollectionEnabled(enabled) }
-        runCatching { FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled) }
-    }
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
