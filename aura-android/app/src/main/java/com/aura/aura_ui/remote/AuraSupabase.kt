@@ -141,7 +141,7 @@ object AuraSupabase {
             .put("time_zone", java.util.TimeZone.getDefault().id.take(64))
         request(
             method = "POST",
-            path = "/rest/v1/aura_devices?on_conflict=device_hash",
+            path = "/rest/v1/aura_devices?on_conflict=user_id,device_hash",
             body = payload.toString(),
             token = session.accessToken,
             prefer = "resolution=merge-duplicates,return=minimal",
