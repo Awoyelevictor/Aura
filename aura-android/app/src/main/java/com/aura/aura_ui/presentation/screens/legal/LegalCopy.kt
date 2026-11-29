@@ -29,13 +29,12 @@ phone, or is sent directly from your phone to the services listed below, mainly
 an AI provider YOU choose and configure with YOUR OWN API key ("Bring Your Own
 Key").
 
-AURA does operate one small backend, on Google Firebase, and it holds no content.
-It is not anonymous: it holds your Google sign-in, including your email address,
-and a record of each install: which phone model and Android version it is running
-on, which AURA version, and when it last ran. It exists so we know which devices
-a fix has reached and which ones a change would break, and so abuse can be
-blocked. It is described in full below. Most of it is on by default and you can
-switch it off, but your sign-in stays until you ask us to delete it.
+AURA operates a small backend on Supabase. It receives an anonymous device session,
+a record of device and app metadata, and optional usage events when diagnostics
+are enabled. The email address typed during setup is only a local display label:
+it is not verified, is not sent to Supabase as an email identity, and does not
+prove account ownership. The backend never receives your voice, screen content,
+messages, files, task prompts, or tool arguments.
 
 What AURA processes, and where it goes
 • Voice: if you turn the wake word on, listening for it happens on your phone and
@@ -108,63 +107,43 @@ configured — never to AURA or anyone else. If a phone's encrypted storage fail
 AURA falls back to private app storage that is not encrypted.
 
 Diagnostics — the complete list
-AURA uses Firebase Crashlytics and Analytics for crashes and feature usage, and
-records one row per install so we can see the fleet. These are on by default.
-Together they collect, exhaustively:
-• the Google account email you sign in with, and the name you told AURA to call
-  you. AURA requires you to sign in with Google; the email is how an install is
-  tied to a real person, and it is the only thing here that is directly about you
-  rather than about your phone.
-• a random per-install ID that resets when you uninstall
-• a one-way hash of your device's Android ID — never the ID itself. It is the
-  only device identifier here that survives reinstalling AURA, and it exists for
-  one reason: so a device that abuses AURA can be blocked and cannot simply
-  reinstall or sign in with another account to get back in. It is salted so it
-  cannot be matched against any other app's view of your device.
-• phone make, model and Android version
-• AURA's version, and whether it is a debug or release build
-• your language and time zone
-• when AURA was installed, how many times the app has been launched, and when
-  it last ran
-• usage counts: how AURA was opened (app, wake word, volume keys, assist
-  gesture); for each task, whether it finished, failed or was cancelled, how many
-  steps it took, how many tool calls failed, a rough duration (such as "10-30s"),
-  a failure category (such as "network" or "rate limit"), and which built-in AI
-  provider ran it ("custom" for one you added)
-• computer connections: the computer's operating system type, a rough session
-  length and how many tool calls it made; pairings approved or refused
-• which onboarding step you reached
-• crash stack traces, and per-tool metrics (which tool ran, how long it took,
-  whether it succeeded)
-• what Google Analytics adds by itself: standard events such as first open and
-  session start, and a rough location (such as country or city) it works out from
-  your IP address. Firebase services see your IP address, as any server does.
+AURA can send limited device metadata and usage events to its Supabase backend.
+The "Share diagnostics" setting is on by default and controls device registration
+and usage telemetry. The backend stores:
+• a random Supabase anonymous user ID for this app installation
+• a one-way AURA-specific hash of the Android device ID and a hash of the
+  anonymous account ID; raw Android ID is never sent
+• phone manufacturer, model, device type, Android version and SDK level
+• AURA version and whether the build is debug or release
+• language, time zone, and the time the device record was last updated
+• limited usage events: how AURA was opened, task outcome and step counts,
+  rough duration and failure category, MCP session platform/duration/tool count,
+  pairing outcome, onboarding step, and per-tool name/duration/success
 
-That is everything. Never your task content, screen content, tool arguments,
-tool results, messages, contacts, files, or precise location. AURA asks Google
-only for your identity — never for access to Gmail, Drive, Calendar or your
-contacts. There is no advertising ID, no IMEI, no serial number, and no ID that
-tracks you across other apps. The device hash above is the one device identifier
-that survives a reinstall, and it is useless outside AURA.
+AURA does not send task or reply text, screen content, screenshots, tool
+arguments or results, messages, contacts, files, crash stack traces, advertising
+IDs, IMEI, serial numbers, or precise location through this diagnostics system.
+Supabase receives ordinary connection metadata such as the request IP address.
 
-Turn it off with Settings → Privacy & Data → "Share diagnostics". That stops the
-install row, Analytics and crash reports. Three things keep running either way:
-• Your sign-in: Firebase Authentication keeps your Google account's email, name
-  and profile photo link, which is what signing in means.
-• A block check: about once a day AURA asks our backend whether this device or
-  account has been blocked. It sends the device hash above, a hash of your account
-  ID, and the account ID itself to read your own row, and records nothing.
-• A settings check: at most every 15 minutes AURA fetches shutdown, minimum
-  version and update notices from Firebase Remote Config, which sends a Firebase
-  installation ID, AURA's version and standard request details such as language,
-  time zone and Android version.
+Turn diagnostics off with Settings → Privacy & Data → "Share diagnostics".
+That stops device registration and usage events. Two security/configuration
+checks remain active:
+• A block check: about once a day AURA asks Supabase whether the device hash or
+  anonymous account hash is blocked. The server returns only the verdict and
+  optional message; clients cannot read the blocklist.
+• A settings check: AURA fetches the kill switch, minimum supported version,
+  and update information from Supabase app configuration. These checks are
+  needed to enforce owner-managed availability and updates.
+
+Your typed email label stays on the phone and is not a verified account email.
+The Supabase anonymous session is tied to this app installation. Clearing app
+data or reinstalling may lose access to that anonymous session.
 
 How long we keep it
-Install rows and sign-ins stay until you ask us to delete them, and the hash of a
-blocked device or account stays on the blocklist. Analytics and crash data are
-kept for the periods set in Firebase. To get a copy of your row, or to have it and
-your sign-in deleted, email us — the app deliberately cannot delete rows itself,
-because an app that could delete them could also be made to delete someone else's.
+Device records and telemetry are retained in the AURA Supabase project until
+they are deleted by the project owner. Blocklist hashes remain until the owner
+removes them. Anonymous sessions follow the Supabase Auth session lifecycle.
+The app does not offer account recovery for an anonymous session.
 
 What we publish
 The website's download page shows totals worked out from those rows: how many
