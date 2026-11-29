@@ -110,6 +110,7 @@ import com.aura.aura_ui.agent.llm.ModelInfo
 import com.aura.aura_ui.agent.memory.EncryptedJsonStore
 import com.aura.aura_ui.mcp.bridge.CustomEndpointStore
 import com.aura.aura_ui.mcp.bridge.ProviderKeyStore
+import com.aura.aura_ui.remote.AuraSupabase
 import com.aura.aura_ui.presentation.components.AuraMark
 import com.aura.aura_ui.presentation.navigation.AuraRoutes
 import com.aura.aura_ui.presentation.screens.home.AppPromptMarquee
@@ -123,7 +124,6 @@ import com.aura.aura_ui.ui.theme.auraBackground
 import com.aura.aura_ui.ui.theme.auraCard
 import com.aura.aura_ui.ui.theme.auraCardStrong
 import com.aura.aura_ui.ui.theme.rememberBitmap
-import com.google.firebase.auth.FirebaseAuth
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.net.URL
@@ -224,10 +224,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = viewModelScope.launch {
         models.value = withContext(Dispatchers.IO) { runCatching { modelChoices() }.getOrDefault(emptyList()) }
         thinking.value = withContext(Dispatchers.IO) { runCatching { thinkingNow() }.getOrNull() }
-        profile.value = runCatching {
-            FirebaseAuth.getInstance().currentUser?.takeIf { !it.isAnonymous }
-                ?.let { Profile(it.displayName, it.email, it.photoUrl?.toString()) }
-        }.getOrNull() ?: Profile()
+        profile.value = Profile(
+            name = com.aura.aura_ui.agent.conversation.PersonaOwner.get(getApplication()),
+            email = AuraSupabase.emailLabel(getApplication()),
+            photoUrl = null,
+        )
     }
 
     private fun endpoints(): List<LlmEndpoint> {
