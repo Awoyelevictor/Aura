@@ -1,37 +1,40 @@
 package com.aura.aura_ui.agent.mcpbridge.telemetry
 
-import android.os.Bundle
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import android.util.Log
+import com.aura.aura_ui.AuraApplication
+import com.aura.aura_ui.data.preferences.DiagnosticsStore
+import com.aura.aura_ui.remote.AuraSupabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
- * Reports each on-device agent tool call as a Firebase Analytics `tool_call` event (tool name,
- * duration, success: never arguments or results) and a Crashlytics breadcrumb.
- *
- * - [shared] is the default every [com.aura.aura_ui.agent.mcpbridge.McpTool] uses.
- * - Change together: the event list in `telemetry/AuraAnalytics` and the privacy policy.
+ * Compatibility-named telemetry sink. Reports only tool name, elapsed time and success state.
+ * Tool arguments, results, screen content and user messages are never transmitted.
  */
-class FirebaseToolTelemetrySink(
-    private val analytics: FirebaseAnalytics = FirebaseAnalytics.getInstance(
-        com.aura.aura_ui.AuraApplication.instance,
-    ),
-) : ToolTelemetrySink {
-
+class FirebaseToolTelemetrySink : ToolTelemetrySink {
     override fun reportToolCall(toolName: String, durationMs: Long, success: Boolean) {
-        analytics.logEvent(
-            "tool_call",
-            Bundle().apply {
-                putString("tool_name", toolName)
-                putLong("duration_ms", durationMs)
-                putLong("success", if (success) 1L else 0L)
-            },
-        )
-        FirebaseCrashlytics.getInstance().log(
-            "tool: $toolName (${durationMs}ms, ${if (success) "ok" else "failed"})",
-        )
+        val context = AuraApplication.instance
+        if (!runCatching { DiagnosticsStore.isEnabled(context) }.getOrDefault(false)) return
+        scope.launch {
+            runCatching {
+                AuraSupabase.reportEvent(
+                    context,
+                    "tool_call",
+                    JSONObject()
+                        .put("tool_name", toolName.take(64))
+                        .put("duration_ms", durationMs.coerceAtLeast(0L))
+                        .put("success", success),
+                )
+            }.onFailure { Log.w(TAG, "Tool telemetry failed: ${it.message}") }
+        }
     }
 
     companion object {
+        private const val TAG = "AuraToolTelemetry"
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val shared: FirebaseToolTelemetrySink by lazy { FirebaseToolTelemetrySink() }
     }
 }
