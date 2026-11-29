@@ -6,16 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The user's "share diagnostics" switch: controls every report this app sends to its Firebase
- * project.
- *
- * - Contract: when off, nothing is sent. `DeviceRegistry` skips its row, and Firebase Analytics
- *   and Crashlytics collection are disabled (both SDKs persist that setting across launches).
- *   Defaults to on.
- * - Change together: the privacy policy (`presentation/screens/legal/LegalCopy.kt`) describes what
- *   this switch covers.
- * - Turning it off doesn't delete data already sent. Clients can't delete registry rows under
- *   the Firestore rules; removal is by request, as the privacy policy says.
+ * The user's diagnostics preference controls device registration and Supabase usage events.
+ * Turning it off stops those writes; the blocklist and remote app-config checks remain active
+ * because they enforce owner-managed availability. It does not delete data already sent.
+ * Retention and deletion are managed in the AURA Supabase project.
  */
 object DiagnosticsStore {
     private const val PREFS_NAME = "aura_settings"
