@@ -18,7 +18,7 @@ All three tables have RLS enabled. The client can only read/update its own profi
 
 ## Sign-in model: no verification
 
-AURA is configured for Supabase anonymous sign-in. The user will not receive an OTP, email link, or password prompt. The app can display the owner's email as a local account label, but that typed email is **not verified identity** and is not stored as a verified Auth email. Supabase persists the anonymous session on the device; clearing app data or reinstalling can lose that session.
+AURA's Android client now uses Supabase anonymous sign-in; enable the Anonymous Sign-Ins provider in the dashboard before testing the APK. The user will not receive an OTP, email link, or password prompt. The app can display the owner's email as a local account label, but that typed email is **not verified identity** and is not stored as a verified Auth email. Supabase persists the anonymous session on the device; clearing app data or reinstalling can lose that session.
 
 The database Auth trigger permits anonymous users and continues to reject non-anonymous email accounts except the owner's authorised email. Anonymous sessions are not proof that the person entering an email owns it. Treat this as a personal-use convenience, not strong account security.
 
@@ -26,7 +26,7 @@ The database Auth trigger permits anonymous users and continues to reject non-an
 
 Use the Supabase project URL and a **publishable** key in the Android app. Never put a Supabase secret/service-role key in the APK or GitHub.
 
-For local builds, keep credentials in the git-ignored `aura-android/local.properties` and expose them through Gradle `BuildConfig` fields. For GitHub Actions, use repository Actions secrets. Do not commit either file or secret.
+The Android client uses the project URL and the Supabase **publishable** key. A publishable key is designed for public clients; all access is constrained by Auth and RLS. Never embed a secret/service-role key.
 
 ## Dashboard tasks still required
 
@@ -36,4 +36,6 @@ For local builds, keep credentials in the git-ignored `aura-android/local.proper
 
 ## Android migration status
 
-The database foundation and anonymous-session schema are provisioned. The Android source migration is still in progress: Firebase Authentication, Firestore, Remote Config, Analytics, Crashlytics, and the Realtime Database signaling path must be replaced or intentionally retained as a coordinated decision before Firebase Gradle plugins/configuration can be removed. Do not remove Firebase dependencies piecemeal while those classes are still referenced.
+The migration branch now contains a Supabase REST/Auth client with Keystore-backed encrypted session storage, anonymous onboarding, device registration, RPC-based block checks, remote app config, and opt-in telemetry. Firebase Auth, Firestore, Remote Config, Analytics and Crashlytics dependencies have been removed from the Android app build. AURA's existing local-LAN WebRTC/PIN signaling is left intact; it is not replaced by a cloud relay.
+
+Before runtime validation, enable anonymous sign-ins and confirm Data API exposure for `aura_devices`, `aura_app_config`, and `aura_telemetry` in the Supabase dashboard. Then build, run tests, and verify signup, refresh, device upsert, config fetch, block RPC, telemetry opt-out, and WebRTC pairing.
