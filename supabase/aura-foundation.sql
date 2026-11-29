@@ -149,6 +149,8 @@ alter table public.aura_devices
   add column if not exists time_zone text,
   add column if not exists launches bigint not null default 0;
 
+alter table public.aura_devices drop constraint if exists aura_devices_device_hash_key;
+
 create unique index if not exists aura_devices_user_device_hash_idx
   on public.aura_devices(user_id, device_hash);
 create index if not exists aura_devices_device_hash_lookup_idx
