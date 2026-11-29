@@ -127,6 +127,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aura.aura_ui.R
 import com.aura.aura_ui.agent.conversation.PersonaOwner
+import com.aura.aura_ui.remote.AuraSupabase
 import com.aura.aura_ui.remote.AuraSignIn
 import com.aura.aura_ui.remote.AuthState
 import com.aura.aura_ui.remote.SignInOutcome
