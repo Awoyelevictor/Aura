@@ -8,6 +8,12 @@ on:
     paths:
       - 'aura-android/**'
       - '.github/workflows/build-aura-apk.yml'
+  pull_request:
+    branches:
+      - feature/sonivox-global-tts
+    paths:
+      - 'aura-android/**'
+      - '.github/workflows/build-aura-apk.yml'
   workflow_dispatch:
 
 permissions:
