@@ -131,6 +131,14 @@ object AuraSupabase {
             .put("android_version", (Build.VERSION.RELEASE ?: "").take(32))
             .put("app_version", BuildConfig.VERSION_NAME.take(48))
             .put("display_name", PersonaOwner.get(context).orEmpty().take(48))
+            .put("device", Build.DEVICE.take(64))
+            .put("android_sdk", Build.VERSION.SDK_INT)
+            .put("android_release", (Build.VERSION.RELEASE ?: "").take(32))
+            .put("version_code", BuildConfig.VERSION_CODE)
+            .put("version_name", BuildConfig.VERSION_NAME.take(48))
+            .put("build_type", if (BuildConfig.DEBUG) "debug" else "release")
+            .put("locale", java.util.Locale.getDefault().toString().take(32))
+            .put("time_zone", java.util.TimeZone.getDefault().id.take(64))
         request(
             method = "POST",
             path = "/rest/v1/aura_devices?on_conflict=device_hash",
@@ -157,6 +165,21 @@ object AuraSupabase {
                 message = result.optString("message").takeIf { it.isNotBlank() && it != "null" },
             )
         }
+
+    suspend fun reportEvent(context: Context, eventName: String, payload: JSONObject) = withContext(Dispatchers.IO) {
+        val session = ensureAnonymousSession(context)
+        val row = JSONObject()
+            .put("user_id", session.userId)
+            .put("event_name", eventName.take(64))
+            .put("payload", payload)
+        request(
+            method = "POST",
+            path = "/rest/v1/aura_telemetry",
+            body = row.toString(),
+            token = session.accessToken,
+            prefer = "return=minimal",
+        )
+    }
 
     suspend fun fetchAppConfig(context: Context): Map<String, String> = withContext(Dispatchers.IO) {
         val session = ensureAnonymousSession(context)
