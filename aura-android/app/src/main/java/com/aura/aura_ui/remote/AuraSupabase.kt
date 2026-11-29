@@ -126,6 +126,7 @@ object AuraSupabase {
         val payload = JSONObject()
             .put("user_id", session.userId)
             .put("device_hash", hash)
+            .put("account_hash", DeviceIdentity.accountHash(session.userId) ?: JSONObject.NULL)
             .put("manufacturer", Build.MANUFACTURER.take(64))
             .put("model", Build.MODEL.take(64))
             .put("android_version", (Build.VERSION.RELEASE ?: "").take(32))
