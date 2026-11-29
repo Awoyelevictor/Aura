@@ -4,8 +4,6 @@ import android.app.Application
 import com.aura.aura_ui.audio.RecordableVoiceStore
 import com.aura.aura_ui.remote.DeviceRegistry
 import com.aura.aura_ui.remote.RemoteGateManager
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import com.google.firebase.installations.FirebaseInstallations
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +51,10 @@ class AuraApplication : Application() {
         appScope.launch {
             runCatching { com.aura.aura_ui.agentcore.AgentCore.get(this@AuraApplication).start() }
         }
-        // Firebase's own anonymous per-install ID, attached as a custom key so it's
-        // easy to eyeball alongside Analytics data. No new identifier is invented —
-        // it resets on uninstall and is already attached to every crash report.
-        FirebaseInstallations.getInstance().id.addOnSuccessListener { id ->
-            FirebaseCrashlytics.getInstance().setCustomKey("installation_id", id)
-        }
+        // Firebase installation-ID lookup intentionally removed: a placeholder or missing
+        // Firebase API key must never crash process startup. Diagnostics migration is handled
+        // separately; the app can boot without this optional identifier.
+
     }
 
     companion object {
