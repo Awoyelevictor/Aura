@@ -213,29 +213,3 @@ object AuraSupabase {
         }
     }
 }
-
-class AuraSignIn(private val context: Context) {
-    suspend fun signIn(label: String): SignInOutcome = try {
-        val session = AuraSupabase.ensureAnonymousSession(context, label)
-        SignInOutcome.Success(session.userId, session.emailLabel, null)
-    } catch (e: Exception) {
-        SignInOutcome.Failed(e.message ?: "Could not create an AURA session.")
-    }
-}
-
-sealed interface SignInOutcome {
-    data class Success(val uid: String, val email: String?, val displayName: String?) : SignInOutcome
-    data object Cancelled : SignInOutcome
-    data object NoGoogleAccount : SignInOutcome
-    data class Misconfigured(val message: String) : SignInOutcome
-    data class Failed(val message: String) : SignInOutcome
-}
-
-object AuthState {
-    fun isSignedIn(context: Context): Boolean = AuraSupabase.currentUserId(context) != null
-    fun email(context: Context): String? = AuraSupabase.emailLabel(context)
-    fun uid(context: Context): String? = AuraSupabase.currentUserId(context)
-    fun signOut(context: Context) {
-        // The owner flow intentionally has no sign-out control: anonymous identity is device-bound.
-    }
-}
