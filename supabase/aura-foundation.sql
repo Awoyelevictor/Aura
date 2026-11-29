@@ -56,28 +56,34 @@ alter table public.aura_profiles enable row level security;
 alter table public.aura_devices enable row level security;
 alter table public.aura_app_config enable row level security;
 
+drop policy if exists "AURA user reads own profile" on public.aura_profiles;
 create policy "AURA user reads own profile"
   on public.aura_profiles for select to authenticated
   using ((select auth.uid()) = user_id);
 
+drop policy if exists "AURA user updates own profile" on public.aura_profiles;
 create policy "AURA user updates own profile"
   on public.aura_profiles for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id and lower(email) = 'awoyeleemma1@gmail.com');
 
+drop policy if exists "AURA user reads own devices" on public.aura_devices;
 create policy "AURA user reads own devices"
   on public.aura_devices for select to authenticated
   using ((select auth.uid()) = user_id);
 
+drop policy if exists "AURA user registers own devices" on public.aura_devices;
 create policy "AURA user registers own devices"
   on public.aura_devices for insert to authenticated
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "AURA user updates own devices" on public.aura_devices;
 create policy "AURA user updates own devices"
   on public.aura_devices for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "AURA signed-in user reads app config" on public.aura_app_config;
 create policy "AURA signed-in user reads app config"
   on public.aura_app_config for select to authenticated
   using (true);
@@ -101,6 +107,7 @@ end;
 $$;
 
 revoke all on function private.create_aura_profile() from public, anon, authenticated;
+drop trigger if exists aura_create_profile on auth.users;
 create trigger aura_create_profile
   after insert on auth.users
   for each row execute function private.create_aura_profile();
