@@ -130,3 +130,87 @@ insert into public.aura_app_config (config_key, config_value) values
   ('update_url', '""'::jsonb),
   ('apk_url', '""'::jsonb)
 on conflict (config_key) do nothing;
+
+
+-- AURA device registry extensions and server-only blocklist RPC.
+alter table public.aura_devices
+  add column if not exists device_hash text,
+  add column if not exists account_hash text,
+  add column if not exists blocked boolean not null default false,
+  add column if not exists blocked_message text,
+  add column if not exists display_name text,
+  add column if not exists device text,
+  add column if not exists android_sdk integer,
+  add column if not exists android_release text,
+  add column if not exists version_code bigint,
+  add column if not exists version_name text,
+  add column if not exists build_type text,
+  add column if not exists locale text,
+  add column if not exists time_zone text,
+  add column if not exists launches bigint not null default 0;
+
+create unique index if not exists aura_devices_user_device_hash_idx
+  on public.aura_devices(user_id, device_hash);
+create index if not exists aura_devices_device_hash_lookup_idx
+  on public.aura_devices(device_hash);
+create index if not exists aura_devices_account_hash_idx
+  on public.aura_devices(account_hash);
+
+create table if not exists public.aura_blocklist (
+  block_key text primary key,
+  message text,
+  created_at timestamptz not null default now()
+);
+alter table public.aura_blocklist enable row level security;
+revoke all on public.aura_blocklist from anon, authenticated;
+
+create or replace function public.aura_check_device_block(
+  p_device_hash text,
+  p_account_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_message text;
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  select b.message into v_message
+  from public.aura_blocklist b
+  where b.block_key in (nullif(p_device_hash, ''), nullif(p_account_hash, ''))
+  limit 1;
+  if v_message is not null then
+    return jsonb_build_object('blocked', true, 'message', v_message);
+  end if;
+  select d.blocked_message into v_message
+  from public.aura_devices d
+  where d.user_id = v_uid and d.blocked = true
+  limit 1;
+  if v_message is not null then
+    return jsonb_build_object('blocked', true, 'message', v_message);
+  end if;
+  return jsonb_build_object('blocked', false, 'message', null);
+end;
+$$;
+revoke all on function public.aura_check_device_block(text, text) from public, anon;
+grant execute on function public.aura_check_device_block(text, text) to authenticated;
+
+-- Privacy-scoped diagnostic events: users may insert their own rows, never read other rows.
+create table if not exists public.aura_telemetry (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_name text not null check (length(event_name) <= 64),
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.aura_telemetry enable row level security;
+drop policy if exists "AURA anonymous sessions insert own telemetry" on public.aura_telemetry;
+create policy "AURA anonymous sessions insert own telemetry"
+  on public.aura_telemetry for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+grant insert on public.aura_telemetry to authenticated;
