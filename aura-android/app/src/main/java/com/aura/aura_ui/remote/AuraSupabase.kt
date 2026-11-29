@@ -120,7 +120,7 @@ object AuraSupabase {
         }.getOrNull()
     }
 
-    suspend fun registerDevice(context: Context, deviceHash: String?) = withContext(Dispatchers.IO) {
+    suspend fun registerDevice(context: Context, deviceHash: String?, launches: Long) = withContext(Dispatchers.IO) {
         val session = ensureAnonymousSession(context)
         val hash = deviceHash?.takeIf { it.isNotBlank() } ?: return@withContext
         val payload = JSONObject()
@@ -140,6 +140,7 @@ object AuraSupabase {
             .put("build_type", if (BuildConfig.DEBUG) "debug" else "release")
             .put("locale", java.util.Locale.getDefault().toString().take(32))
             .put("time_zone", java.util.TimeZone.getDefault().id.take(64))
+            .put("launches", launches)
         request(
             method = "POST",
             path = "/rest/v1/aura_devices?on_conflict=user_id,device_hash",
