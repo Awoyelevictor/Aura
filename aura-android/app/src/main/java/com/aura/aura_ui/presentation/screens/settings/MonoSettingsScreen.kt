@@ -64,7 +64,6 @@ import com.aura.aura_ui.ui.theme.AppearanceStore
 import com.aura.aura_ui.ui.theme.AuraType
 import com.aura.aura_ui.ui.theme.LocalAura
 import com.aura.aura_ui.ui.theme.auraCard
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
 /** Inset of a divider between rows that have an icon. */
@@ -192,9 +191,7 @@ fun MonoSettingsScreen(onOpen: (String) -> Unit, debug: Boolean = false) {
 }
 
 /**
- * The Google account: photo, name and email. Tapping it signs in when signed out.
- * Why no sign-out: the account is what makes the install usable, so a sign-out row would be a
- * one-tap way to lock yourself out of your own assistant.
+ * AURA's anonymous, device-bound Supabase session and the user's unverified email label.
  */
 @Composable
 private fun ProfileCard() {
@@ -202,21 +199,16 @@ private fun ProfileCard() {
     val aura = LocalAura.current
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
-    val profile = remember(tick) {
-        runCatching {
-            FirebaseAuth.getInstance().currentUser?.takeIf { !it.isAnonymous }?.let {
-                Profile(it.displayName ?: PersonaOwner.get(context), it.email, it.photoUrl?.toString())
-            }
-        }.getOrNull() ?: Profile()
-    }
-    val signedIn = profile.email != null
+    val emailLabel = remember(tick) { com.aura.aura_ui.remote.AuthState.email(context) }
+    val signedIn = remember(tick) { com.aura.aura_ui.remote.AuthState.isSignedIn(context) }
+    val profile = Profile(PersonaOwner.get(context), emailLabel, null)
     Row(
         Modifier.fillMaxWidth().padding(top = 14.dp).auraCard().clickable(enabled = !signedIn) {
             scope.launch {
                 when (val out = AuraSignIn(context).signIn(context)) {
                     is SignInOutcome.Success -> tick++
                     SignInOutcome.Cancelled -> Unit
-                    SignInOutcome.NoGoogleAccount -> Toast.makeText(context, "Add a Google account in Android Settings first.", Toast.LENGTH_LONG).show()
+                    SignInOutcome.NoGoogleAccount -> Unit
                     is SignInOutcome.Misconfigured -> Toast.makeText(context, out.message, Toast.LENGTH_LONG).show()
                     is SignInOutcome.Failed -> Toast.makeText(context, out.message, Toast.LENGTH_LONG).show()
                 }
@@ -226,8 +218,8 @@ private fun ProfileCard() {
     ) {
         Avatar(profile, 56)
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            Text(profile.name ?: if (signedIn) profile.email.orEmpty() else "Sign in", style = AuraType.title, color = aura.label)
-            Text(profile.email ?: "With Google, to use AURA", style = AuraType.callout, color = aura.secondary)
+            Text(profile.name ?: if (signedIn) "AURA account" else "Set up AURA account", style = AuraType.title, color = aura.label)
+            Text(emailLabel ?: "No-verification device session", style = AuraType.callout, color = aura.secondary)
         }
     }
 }
