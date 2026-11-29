@@ -127,6 +127,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aura.aura_ui.R
 import com.aura.aura_ui.agent.conversation.PersonaOwner
+import com.aura.aura_ui.remote.AuraSupabase
 import com.aura.aura_ui.remote.AuraSignIn
 import com.aura.aura_ui.remote.AuthState
 import com.aura.aura_ui.remote.SignInOutcome
@@ -197,12 +198,11 @@ fun OnboardingScreen(
     // for it again. Persisting per keystroke (exactly as CompanionScreen does) also means the
     // name survives backing out of onboarding or the process dying mid-flow.
     var userName by remember { mutableStateOf(PersonaOwner.get(context).orEmpty()) }
-    // Firebase Auth persists its session, so this is already true on every launch after the
-    // first — the sign-in step then renders as "signed in as …" rather than asking again.
-    var signedInEmail by remember { mutableStateOf(AuthState.email()) }
-    // AuthState is backed by Firebase, not a Compose observable. Keep a local UI state as well
-    // so the Next button is invalidated immediately when Credential Manager returns.
-    var isSignedIn by remember { mutableStateOf(AuthState.isSignedIn()) }
+    // Supabase persists the anonymous session in encrypted, device-local preferences.
+    var signedInEmail by remember { mutableStateOf(AuthState.email(context)) }
+    var accountLabel by remember { mutableStateOf(AuraSupabase.emailLabel(context).orEmpty()) }
+    // Keep local UI state so the Next button updates when the anonymous session is created.
+    var isSignedIn by remember { mutableStateOf(AuthState.isSignedIn(context)) }
     var signingIn by remember { mutableStateOf(false) }
     var signInError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -214,8 +214,8 @@ fun OnboardingScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 refreshPermissions++
-                isSignedIn = AuthState.isSignedIn()
-                AuthState.email()?.let { signedInEmail = it }
+                isSignedIn = AuthState.isSignedIn(context)
+                AuthState.email(context)?.let { signedInEmail = it }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -226,11 +226,7 @@ fun OnboardingScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { refreshPermissions++ }
 
-    // Step 2 is the hard gate: AURA does not run for an unsigned account. Everything below it
-    // (permissions, provider key) is wasted effort for someone who cannot pass it, so it blocks
-    // here rather than at the end.
-    // Why debug builds may skip: a contributor building from source may have no Firebase project
-    // with Google sign-in, and would otherwise be stuck on this step.
+    // Step 2 is the hard gate: establish the private anonymous Supabase session before setup continues.
     val signInSkippable = BuildConfig.DEBUG && !isSignedIn
     val canProceed = (step != 1 || policyAccepted) &&
         (step != 2 || isSignedIn || signInSkippable) &&
@@ -337,16 +333,21 @@ fun OnboardingScreen(
                         PersonaOwner.set(context, it)
                     },
                     signedInEmail = signedInEmail,
+                    accountLabel = accountLabel,
+                    onAccountLabelChanged = { accountLabel = it; AuraSupabase.setEmailLabel(context, it) },
                     signedIn = isSignedIn,
                     signingIn = signingIn,
                     error = signInError,
                     onSignIn = {
                         signingIn = true
                         signInError = null
-                        scope.launch {
+                        if (accountLabel.isBlank()) {
+                            signInError = "Enter an email address to use as your account label."
+                            signingIn = false
+                        } else scope.launch {
                             when (val out = AuraSignIn(context).signIn(context)) {
                                 is SignInOutcome.Success -> {
-                                    signedInEmail = out.email ?: AuthState.email()
+                                    signedInEmail = out.email ?: AuthState.email(context)
                                     isSignedIn = true
                                 }
                                 // Backing out of the picker is a choice, not a fault — saying
@@ -825,6 +826,8 @@ private fun UserProfileAndOAuthStep(
     name: String,
     onNameChanged: (String) -> Unit,
     signedInEmail: String?,
+    accountLabel: String,
+    onAccountLabelChanged: (String) -> Unit,
     signedIn: Boolean,
     signingIn: Boolean,
     error: String?,
@@ -839,7 +842,7 @@ private fun UserProfileAndOAuthStep(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.Center,
     ) {
-        StepHeader("Personalize your AURA", "Sign in with Google to use AURA, and tell it what to call you.")
+        StepHeader("Personalize your AURA", "Create a private device session without passwords or verification, and tell AURA what to call you.")
         Spacer(modifier = Modifier.height(14.dp))
 
         // Profile Input Card
@@ -890,7 +893,7 @@ private fun UserProfileAndOAuthStep(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Google OAuth Card
+        // Private AURA session card
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = scheme.card,
@@ -910,20 +913,20 @@ private fun UserProfileAndOAuthStep(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_google_g),
-                                contentDescription = "Google",
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = "AURA account",
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
                     Column {
                         Text(
-                            text = "Google account",
+                            text = "AURA account label",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = scheme.textPrimary,
                         )
                         Text(
-                            text = if (signedIn) "Connected to AURA" else "Required to continue",
+                            text = if (signedIn) "Private device session active" else "No verification required", 
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.textSecondary,
                         )
@@ -936,8 +939,7 @@ private fun UserProfileAndOAuthStep(
                     // capability claim with nothing behind it. AURA reads mail and contacts on
                     // the phone itself, through the accessibility service, and asks for none of
                     // those scopes.
-                    text = "Use your Google account to secure your AURA profile. AURA does not get " +
-                        "access to your Gmail, Drive or Calendar.",
+                    text = "Enter an email address as a label. It is not verified, is not used to sign in to an email account, and does not prove ownership.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.textSecondary,
                 )
@@ -955,27 +957,36 @@ private fun UserProfileAndOAuthStep(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = signedInEmail ?: "Google account connected",
+                            text = signedInEmail ?: "AURA session connected",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = scheme.textPrimary,
                         )
                     }
                 } else {
+                    OutlinedTextField(
+                        value = accountLabel,
+                        onValueChange = onAccountLabelChanged,
+                        placeholder = { Text("Email address (display label)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = onSignIn,
+                        onClick = onSignIn, 
                         enabled = !signingIn,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, LocalAura.current.hairline),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_google_g),
+                            imageVector = Icons.Filled.Person,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (signingIn) "Signing in…" else "Continue with Google",
+                            text = if (signingIn) "Creating session…" else "Continue without verification",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         )
                     }

@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - feature/sonivox-global-tts
+      - feature/aura-supabase-migration
+    paths:
+      - 'aura-android/**'
+      - '.github/workflows/build-aura-apk.yml'
+  pull_request:
+    branches:
+      - feature/sonivox-global-tts
     paths:
       - 'aura-android/**'
       - '.github/workflows/build-aura-apk.yml'
@@ -39,42 +46,14 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Generate CI-only Firebase config
-        working-directory: aura-android/app
-        run: |
-          cat > google-services.json <<'JSON'
-          {
-            "project_info": {
-              "project_number": "123456789012",
-              "project_id": "aura-ci-placeholder",
-              "storage_bucket": "aura-ci-placeholder.appspot.com"
-            },
-            "client": [{
-              "client_info": {
-                "mobilesdk_app_id": "1:123456789012:android:abcdef0123456789",
-                "android_client_info": {
-                  "package_name": "com.aura.aura_ui.feature.debug"
-                }
-              },
-              "api_key": [{ "current_key": "AIzaSyAURA_CI_PLACEHOLDER_KEY" }],
-              "oauth_client": [{
-                "client_id": "123456789012-aura-ci-placeholder.apps.googleusercontent.com",
-                "client_type": 3
-              }],
-              "services": {}
-            }],
-            "configuration_version": "1"
-          }
-          JSON
-
       - name: Assemble debug APK
         working-directory: aura-android
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: aura-sonivox-debug-apk
+          name: aura-supabase-debug-apk
           path: aura-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

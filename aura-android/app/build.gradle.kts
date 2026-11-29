@@ -11,8 +11,6 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.kotlin.serialization)
     id("kotlin-parcelize")
-    alias(libs.plugins.google.services)
-    alias(libs.plugins.google.firebase.crashlytics)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -167,12 +165,6 @@ android {
             ndk {
                 debugSymbolLevel = "FULL"
             }
-            // Upload native symbols (OmniParser ONNX Runtime, sherpa-onnx JNI) so
-            // JNI crashes symbolicate to function names, not raw addresses. The
-            // Crashlytics plugin registers this as a per-build-type extension.
-            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
-                nativeSymbolUploadEnabled = true
-            }
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -279,28 +271,7 @@ dependencies {
     // Core Android
     implementation(libs.androidx.core.ktx)
 
-    // Remote control + analytics (Approach A) — see
-    // docs/superpowers/specs/2026-07-23-remote-control-analytics-design.md
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.config)
-    implementation(libs.firebase.crashlytics)
-    implementation(libs.firebase.crashlytics.ndk)
-    implementation(libs.firebase.analytics)
-    // Install/device registry — Firestore, not RTDB. The RTDB instance is
-    // already load-bearing for WebRTC/PIN signaling, and the Spark plan caps
-    // that database at 100 SIMULTANEOUS CONNECTIONS. Putting a per-launch
-    // heartbeat on it would spend the same budget the pairing handshake needs,
-    // and the failure mode is a silently refused connection. Firestore's free
-    // limits are daily operation counts with no connection ceiling.
-    implementation(libs.firebase.firestore)
-    // Anonymous auth only — no user-visible account. It exists so the security
-    // rules have a uid to bind a device to its own document; without it the
-    // API key inside the APK would be the only thing standing between anyone
-    // and the whole registry.
-    implementation(libs.firebase.auth)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
-    implementation(libs.google.identity.googleid)
+    // Supabase client uses the existing OkHttp stack and Android Keystore-backed encrypted prefs.
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // App logos on the Connectors page (SVG from logos.composio.dev).
     implementation("io.coil-kt:coil-compose:2.7.0")
@@ -354,6 +325,7 @@ dependencies {
     
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     
     // Audio and Media
     implementation("androidx.media:media:1.7.0")

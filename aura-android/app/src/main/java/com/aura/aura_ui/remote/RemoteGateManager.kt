@@ -3,13 +3,10 @@ package com.aura.aura_ui.remote
 import android.content.Context
 import android.util.Log
 import com.aura.aura_ui.BuildConfig
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
-import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,53 +15,27 @@ import javax.inject.Singleton
  * per-device blocks.
  *
  * - Reads, combined in [refresh]:
- *   1. Remote Config keys `KEY_*` (below): kill switch, version floor, latest version, update and
- *      APK URLs.
- *      Free and unlimited, so this is where every global control lives.
- *   2. [Blocklist]: `blocklist/{hash}` and this install's `devices/{uid}.blocked` in Firestore,
- *      at most once a day.
+ *   1. Supabase `aura_app_config` keys `KEY_*` (below): kill switch, version floor, latest version,
+ *      update and APK URLs.
+ *   2. [Blocklist]: a server-side Supabase RPC checks device/account hashes and this session's
+ *      own device suspension record, at most once a day.
  *   Either can turn the kill switch on. Neither can turn it off once the other has.
  * - Fails: **open** for 1. On a fetch error, cached or default values apply, and the defaults
  *   resolve to [GateState.Allowed], so being offline never locks out a fresh install. 2 fails
  *   closed once a block has been seen (see [Blocklist.decide]).
  * - Callers: `AuraApplication` (process start), `AssistantForegroundService` (every 15 min),
  *   `RemoteGateViewModel` (app UI opened).
- * - Change together: the Remote Config keys here and the parameters in the owner's Firebase
- *   project. `KEY_LATEST_VERSION_CODE` must be bumped there after every release, or existing
- *   installs never see the update prompt.
+ * - Change together: the keys here and the rows in `public.aura_app_config`. `latest_version_code`
+ *   must be bumped after every release, or existing installs never see the update prompt.
  */
 @Singleton
 class RemoteGateManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    private val remoteConfig = FirebaseRemoteConfig.getInstance()
-
     /** Same flow as [state]; here so Hilt consumers don't reach into the companion. */
     val gateState: StateFlow<GateState> = state
 
-    init {
-        remoteConfig.setConfigSettingsAsync(
-            FirebaseRemoteConfigSettings.Builder()
-                .setMinimumFetchIntervalInSeconds(if (BuildConfig.DEBUG) 0L else FETCH_INTERVAL_SECONDS)
-                .build(),
-        )
-        remoteConfig.setDefaultsAsync(
-            mapOf(
-                KEY_KILL_SWITCH_ENABLED to false,
-                KEY_KILL_SWITCH_MESSAGE to DEFAULT_KILL_SWITCH_MESSAGE,
-                KEY_MIN_SUPPORTED_VERSION_CODE to 0L,
-                KEY_VERSION_GATE_MESSAGE to DEFAULT_VERSION_GATE_MESSAGE,
-                KEY_LATEST_VERSION_CODE to BuildConfig.VERSION_CODE.toLong(),
-                // Empty on purpose: the real URL is set in Remote Config, so a wrong baked-in
-                // value can never reach users.
-                KEY_UPDATE_URL to "",
-                KEY_LATEST_VERSION_NAME to "",
-                KEY_RELEASE_NOTES to "",
-                KEY_APK_URL to "",
-            ),
-        )
-    }
 
     /**
      * Fetches all sources, recomputes the state, publishes it to [state], and saves the inputs
@@ -75,33 +46,29 @@ class RemoteGateManager @Inject constructor(
      * - Fails: never throws. Each source's error is logged and that source is skipped.
      */
     suspend fun refresh() {
-        try {
-            remoteConfig.fetchAndActivate().await()
+        val config = try {
+            AuraSupabase.fetchAppConfig(context)
         } catch (e: Exception) {
-            Log.w(TAG, "Remote Config fetch failed, using cached/default values: ${e.message}")
+            Log.w(TAG, "Supabase app config fetch failed; using cached/default values: ${e.message}")
+            emptyMap()
         }
-        // The last activated values load from disk asynchronously. Reading before that finishes
-        // would return the defaults and, saved below, briefly forget an active kill switch.
-        runCatching { remoteConfig.ensureInitialized().await() }
-
+        fun bool(key: String, default: Boolean = false) = config[key]?.toBooleanStrictOrNull() ?: default
+        fun long(key: String, default: Long = 0L) = config[key]?.toLongOrNull() ?: default
         val inputs = GateInputs(
-            killSwitchEnabled = remoteConfig.getBoolean(KEY_KILL_SWITCH_ENABLED),
-            killSwitchMessage = remoteConfig.getString(KEY_KILL_SWITCH_MESSAGE),
-            minSupportedVersionCode = remoteConfig.getLong(KEY_MIN_SUPPORTED_VERSION_CODE),
-            versionGateMessage = remoteConfig.getString(KEY_VERSION_GATE_MESSAGE),
-            latestVersionCode = remoteConfig.getLong(KEY_LATEST_VERSION_CODE),
-            updateUrl = remoteConfig.getString(KEY_UPDATE_URL),
-            latestVersionName = remoteConfig.getString(KEY_LATEST_VERSION_NAME),
-            releaseNotes = remoteConfig.getString(KEY_RELEASE_NOTES),
-            apkUrl = remoteConfig.getString(KEY_APK_URL),
+            killSwitchEnabled = bool(KEY_KILL_SWITCH_ENABLED),
+            killSwitchMessage = config[KEY_KILL_SWITCH_MESSAGE]?.takeIf { it.isNotBlank() } ?: DEFAULT_KILL_SWITCH_MESSAGE,
+            minSupportedVersionCode = long(KEY_MIN_SUPPORTED_VERSION_CODE),
+            versionGateMessage = config[KEY_VERSION_GATE_MESSAGE]?.takeIf { it.isNotBlank() } ?: DEFAULT_VERSION_GATE_MESSAGE,
+            latestVersionCode = long(KEY_LATEST_VERSION_CODE, BuildConfig.VERSION_CODE.toLong()),
+            updateUrl = config[KEY_UPDATE_URL].orEmpty(),
+            latestVersionName = config[KEY_LATEST_VERSION_NAME].orEmpty(),
+            releaseNotes = config[KEY_RELEASE_NOTES].orEmpty(),
+            apkUrl = config[KEY_APK_URL].orEmpty(),
         )
         saveInputs(context, inputs)
-
-        // Checked last because it can only tighten the gate.
         val block = runCatching { Blocklist.check(context) }
-            .onFailure { Log.w(TAG, "blocklist check failed: ${it.message}") }
+            .onFailure { Log.w(TAG, "Supabase blocklist check failed: ${it.message}") }
             .getOrElse { Blocklist.cached(context) }
-
         publish(evaluateGate(inputs, block, BuildConfig.VERSION_CODE.toLong()))
     }
 

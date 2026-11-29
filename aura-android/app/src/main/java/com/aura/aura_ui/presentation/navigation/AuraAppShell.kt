@@ -38,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,8 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -183,16 +180,6 @@ fun AuraAppShell(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val analyticsContext = LocalContext.current
-    LaunchedEffect(currentRoute) {
-        val route = currentRoute ?: return@LaunchedEffect
-        FirebaseAnalytics.getInstance(analyticsContext).logEvent(
-            FirebaseAnalytics.Event.SCREEN_VIEW,
-            Bundle().apply { putString(FirebaseAnalytics.Param.SCREEN_NAME, route) },
-        )
-        FirebaseCrashlytics.getInstance().log("nav: $route")
-    }
-
     val gateViewModel: RemoteGateViewModel = hiltViewModel()
     val gateState by gateViewModel.gateState.collectAsState()
     val updateProgress by gateViewModel.updateProgress.collectAsState()

@@ -4,8 +4,6 @@ import android.app.Application
 import com.aura.aura_ui.audio.RecordableVoiceStore
 import com.aura.aura_ui.remote.DeviceRegistry
 import com.aura.aura_ui.remote.RemoteGateManager
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import com.google.firebase.installations.FirebaseInstallations
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +21,7 @@ class AuraApplication : Application() {
         super.onCreate()
         com.aura.aura_ui.ui.theme.AppearanceStore.hydrate(this)
         instance = this
-        // Before anything can log an event: applies the diagnostics switch to Analytics/Crashlytics.
+        // Hydrate the local diagnostics preference before any reporting worker runs.
         com.aura.aura_ui.data.preferences.DiagnosticsStore.hydrate(this)
         // Before anything starts: the last kill switch / block / version verdict, from disk, so a
         // blocked install stays blocked from its first instant (see GateEnforcer).
@@ -53,12 +51,7 @@ class AuraApplication : Application() {
         appScope.launch {
             runCatching { com.aura.aura_ui.agentcore.AgentCore.get(this@AuraApplication).start() }
         }
-        // Firebase's own anonymous per-install ID, attached as a custom key so it's
-        // easy to eyeball alongside Analytics data. No new identifier is invented —
-        // it resets on uninstall and is already attached to every crash report.
-        FirebaseInstallations.getInstance().id.addOnSuccessListener { id ->
-            FirebaseCrashlytics.getInstance().setCustomKey("installation_id", id)
-        }
+
     }
 
     companion object {
