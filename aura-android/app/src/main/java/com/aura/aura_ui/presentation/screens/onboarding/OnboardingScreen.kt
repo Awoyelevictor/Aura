@@ -198,12 +198,10 @@ fun OnboardingScreen(
     // for it again. Persisting per keystroke (exactly as CompanionScreen does) also means the
     // name survives backing out of onboarding or the process dying mid-flow.
     var userName by remember { mutableStateOf(PersonaOwner.get(context).orEmpty()) }
-    // Firebase Auth persists its session, so this is already true on every launch after the
-    // first — the sign-in step then renders as "signed in as …" rather than asking again.
+    // Supabase persists the anonymous session in encrypted, device-local preferences.
     var signedInEmail by remember { mutableStateOf(AuthState.email(context)) }
     var accountLabel by remember { mutableStateOf(AuraSupabase.emailLabel(context).orEmpty()) }
-    // AuthState is backed by Firebase, not a Compose observable. Keep a local UI state as well
-    // so the Next button is invalidated immediately when Credential Manager returns.
+    // Keep local UI state so the Next button updates when the anonymous session is created.
     var isSignedIn by remember { mutableStateOf(AuthState.isSignedIn(context)) }
     var signingIn by remember { mutableStateOf(false) }
     var signInError by remember { mutableStateOf<String?>(null) }
@@ -228,11 +226,7 @@ fun OnboardingScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { refreshPermissions++ }
 
-    // Step 2 is the hard gate: AURA does not run for an unsigned account. Everything below it
-    // (permissions, provider key) is wasted effort for someone who cannot pass it, so it blocks
-    // here rather than at the end.
-    // Why debug builds may skip: a contributor building from source may have no Firebase project
-    // with Google sign-in, and would otherwise be stuck on this step.
+    // Step 2 is the hard gate: establish the private anonymous Supabase session before setup continues.
     val signInSkippable = BuildConfig.DEBUG && !isSignedIn
     val canProceed = (step != 1 || policyAccepted) &&
         (step != 2 || isSignedIn || signInSkippable) &&
@@ -347,7 +341,10 @@ fun OnboardingScreen(
                     onSignIn = {
                         signingIn = true
                         signInError = null
-                        scope.launch {
+                        if (accountLabel.isBlank()) {
+                            signInError = "Enter an email address to use as your account label."
+                            signingIn = false
+                        } else scope.launch {
                             when (val out = AuraSignIn(context).signIn(context)) {
                                 is SignInOutcome.Success -> {
                                     signedInEmail = out.email ?: AuthState.email(context)
@@ -916,8 +913,8 @@ private fun UserProfileAndOAuthStep(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_google_g),
-                                contentDescription = "Google",
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = "AURA account",
                                 modifier = Modifier.size(20.dp),
                             )
                         }
