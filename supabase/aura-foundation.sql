@@ -234,3 +234,12 @@ drop trigger if exists aura_devices_touch_last_seen on public.aura_devices;
 create trigger aura_devices_touch_last_seen
   before update on public.aura_devices
   for each row execute function private.touch_aura_device_last_seen();
+
+
+drop policy if exists "AURA blocklist is server-only" on public.aura_blocklist;
+create policy "AURA blocklist is server-only"
+  on public.aura_blocklist for all to anon, authenticated
+  using (false)
+  with check (false);
+create index if not exists aura_telemetry_user_id_idx
+  on public.aura_telemetry(user_id);
