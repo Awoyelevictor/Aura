@@ -46,6 +46,8 @@ create table if not exists public.aura_devices (
   last_seen timestamptz not null default now()
 );
 
+create index if not exists aura_devices_user_id_idx on public.aura_devices (user_id);
+
 create table if not exists public.aura_app_config (
   config_key text primary key,
   config_value jsonb not null,
