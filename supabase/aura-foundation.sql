@@ -153,10 +153,6 @@ alter table public.aura_devices drop constraint if exists aura_devices_device_ha
 
 create unique index if not exists aura_devices_user_device_hash_idx
   on public.aura_devices(user_id, device_hash);
-create index if not exists aura_devices_device_hash_lookup_idx
-  on public.aura_devices(device_hash);
-create index if not exists aura_devices_account_hash_idx
-  on public.aura_devices(account_hash);
 
 create table if not exists public.aura_blocklist (
   block_key text primary key,
