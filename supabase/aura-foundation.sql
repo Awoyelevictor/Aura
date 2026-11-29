@@ -214,3 +214,23 @@ create policy "AURA anonymous sessions insert own telemetry"
   on public.aura_telemetry for insert to authenticated
   with check ((select auth.uid()) = user_id);
 grant insert on public.aura_telemetry to authenticated;
+
+
+grant usage, select on sequence public.aura_telemetry_id_seq to authenticated;
+
+create or replace function private.touch_aura_device_last_seen()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.last_seen = now();
+  return new;
+end;
+$$;
+revoke all on function private.touch_aura_device_last_seen() from public, anon, authenticated;
+drop trigger if exists aura_devices_touch_last_seen on public.aura_devices;
+create trigger aura_devices_touch_last_seen
+  before update on public.aura_devices
+  for each row execute function private.touch_aura_device_last_seen();
