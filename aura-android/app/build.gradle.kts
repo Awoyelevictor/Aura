@@ -82,7 +82,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aura.aura_ui.feature"
+        applicationId = "com.phoenixtech.aura.next"
         // Bumped to 26 — required by Netty (HTTPS server engine for the
         // on-device MCP server in :mcp-server). See that module for details.
         minSdk = 26
