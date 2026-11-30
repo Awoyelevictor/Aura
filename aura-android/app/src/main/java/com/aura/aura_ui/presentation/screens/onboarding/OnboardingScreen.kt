@@ -101,6 +101,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -185,9 +186,9 @@ fun OnboardingScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var step by remember { mutableIntStateOf(0) }
+    var step by rememberSaveable { mutableIntStateOf(0) }
     var keyVerified by remember { mutableStateOf(false) }
-    var policyAccepted by remember { mutableStateOf(false) }
+    var policyAccepted by rememberSaveable { mutableStateOf(false) }
     val scheme = rememberMonoScheme()
     val context = LocalContext.current
     // The funnel: which step people reach, to see where onboarding loses them (no inputs sent).
