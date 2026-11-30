@@ -5,6 +5,7 @@ on:
     branches:
       - feature/sonivox-global-tts
       - feature/aura-supabase-migration
+      - fix/onboarding-step-persistence
     paths:
       - 'aura-android/**'
       - '.github/workflows/build-aura-apk.yml'
