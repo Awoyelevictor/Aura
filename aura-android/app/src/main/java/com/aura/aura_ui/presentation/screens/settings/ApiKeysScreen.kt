@@ -69,6 +69,9 @@ import com.aura.aura_ui.ui.theme.LocalAura
 /** The id the page uses for the Tavily web-search key, which lives in [TavilyKeyStore]. */
 const val TAVILY_KEY_ID = "tavily"
 
+/** Must match SonivoxSpeechEngine's encrypted ProviderKeyStore entry. */
+private const val SONIVOX_KEY_ID = "sonivox_tts"
+
 /** One service AURA can hold a key for. */
 private data class KeyProvider(val id: String, val name: String, val hint: String, val url: String)
 
@@ -76,12 +79,12 @@ private data class KeyProvider(val id: String, val name: String, val hint: Strin
  * Where every API key in the app is added, viewed, changed and removed. Onboarding is the only
  * other place a key can be entered, and it saves to the same store, so its key shows up here.
  *
- * - Contract: lists every provider that needs a key (built-in and custom model providers, and
- *   Tavily web search). Keys are masked to their last four characters until "Show" is tapped.
- *   Screens that need a key link here with [preselect] set instead of asking for it themselves.
+ * - Contract: lists every provider that needs a key (built-in and custom model providers,
+ *   SONIVOX speech and Tavily web search). Keys are masked to their last four characters until
+ *   "Show" is tapped. Screens that need a key link here with [preselect] set instead of asking.
  * - Fails: closed. When the phone cannot encrypt, saving is refused and the page says so.
- * - Reads/Writes: `ProviderKeyStore` and `TavilyKeyStore` (encrypted `aura_secure_keys`). The
- *   window is `FLAG_SECURE` while the page is open, so keys never land in screenshots or Recents.
+ * - Reads/Writes: ProviderKeyStore and TavilyKeyStore (encrypted aura_secure_keys). The window
+ *   is FLAG_SECURE while the page is open, so keys never land in screenshots or Recents.
  */
 @Composable
 fun ApiKeysScreen(preselect: String? = null) {
@@ -142,7 +145,12 @@ fun ApiKeysScreen(preselect: String? = null) {
     }
     editing?.let { provider ->
         KeyEditor(provider, onDismiss = { editing = null }) { value ->
-            val ok = if (provider.id == TAVILY_KEY_ID) tavily.setApiKey(value) else keys.setKey(provider.id, value)
+            val cleaned = value.trim()
+            val ok = when (provider.id) {
+                TAVILY_KEY_ID -> tavily.setApiKey(cleaned)
+                SONIVOX_KEY_ID -> cleaned.startsWith("svx_live_") && keys.setKey(provider.id, cleaned)
+                else -> keys.setKey(provider.id, cleaned)
+            }
             if (ok) {
                 editing = null
                 tick++
@@ -173,7 +181,9 @@ private fun providers(context: Context): List<KeyProvider> {
     }.getOrDefault(emptyList())
     val models = (LlmEndpointCatalog.BUILTINS + custom).distinctBy { it.id }.filter { it.requiresKey }
         .map { KeyProvider(it.id, it.displayName, it.keyHint, it.keyUrl) }
-    return models + KeyProvider(TAVILY_KEY_ID, "Tavily web search", "tvly-…", "https://app.tavily.com/home")
+    return models +
+        KeyProvider(SONIVOX_KEY_ID, "SONIVOX speech", "svx_live_…", "https://sonivox.onrender.com/docs") +
+        KeyProvider(TAVILY_KEY_ID, "Tavily web search", "tvly-…", "https://app.tavily.com/home")
 }
 
 private fun keyOf(id: String, keys: ProviderKeyStore, tavily: TavilyKeyStore): String? =
@@ -270,7 +280,11 @@ private fun KeyEditor(provider: KeyProvider, onDismiss: () -> Unit, onSave: (Str
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AuraButton("Cancel", onDismiss, Modifier.weight(1f), primary = false)
                 AuraButton("Save", {
-                    if (!onSave(value.trim())) error = "This phone can't store keys safely, so the key was not saved."
+                    if (provider.id == SONIVOX_KEY_ID && !value.trim().startsWith("svx_live_")) {
+                        error = "A SONIVOX key must start with svx_live_."
+                    } else if (!onSave(value.trim())) {
+                        error = "This phone can't store keys safely, so the key was not saved."
+                    }
                 }, Modifier.weight(1f), enabled = valid)
             }
         }
